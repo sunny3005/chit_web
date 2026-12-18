@@ -1,0 +1,22 @@
+{
+  "packageId": "com.CHANGE_ME.chitsmanager",
+  "host": "CHANGE_ME.vercel.app",
+  "name": "ChitsManager",
+  "launcherName": "Chits",
+  "display": "standalone",
+  "orientation": "portrait",
+  "themeColor": "#dc2626",
+  "navigationColor": "#ffffff",
+  "backgroundColor": "#ffffff",
+  "startUrl": "/dashboard",
+  "iconUrl": "https://CHANGE_ME.vercel.app/icons/icon-512.png",
+  "maskableIconUrl": "https://CHANGE_ME.vercel.app/icons/maskable-512.png",
+  "webManifestUrl": "https://CHANGE_ME.vercel.app/manifest.webmanifest",
+  "appVersionName": "1.0.0",
+  "appVersion": "1",
+  "enableNotifications": false,
+  "enableSiteSettingsShortcut": false,
+  "fallbackType": "customtabs",
+  "signingKey": { "path": "./android.keystore", "alias": "chitsmanager" },
+  "generatorApp": "bubblewrap-cli"
+}

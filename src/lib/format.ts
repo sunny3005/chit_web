@@ -1,9 +1,11 @@
 export function formatCurrency(amount: number | string): string {
-  const value = typeof amount === "string" ? Number(amount) : amount;
+  const raw = typeof amount === "string" ? Number(amount) : amount;
+  const value = Number.isFinite(raw) ? raw : 0;
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(value);
 }
 
@@ -30,3 +32,8 @@ export const MONTH_NAMES = [
   "November",
   "December",
 ] as const;
+
+/** PDF's built-in Helvetica has no ₹ glyph, so PDFs print "Rs." instead. */
+export function formatCurrencyPdf(amount: number | string): string {
+  return formatCurrency(amount).replace("₹", "Rs. ");
+}

@@ -10,13 +10,10 @@ const PROTECTED_PREFIXES = [
   "/settings",
 ];
 
-const AUTH_PREFIXES = [
-  "/login",
-  "/signup",
-  "/verify-otp",
-  "/forgot-password",
-  "/reset-password",
-];
+// Signed-in users are bounced away from these. /verify-otp and /reset-password
+// are deliberately NOT listed: the emailed code signs the user in *before* they
+// choose a password, so they must still be able to reach the password step.
+const AUTH_PREFIXES = ["/login", "/signup", "/forgot-password"];
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });

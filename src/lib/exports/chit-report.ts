@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import PDFDocument from "pdfkit";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrencyPdf } from "@/lib/format";
 
 export type ChitReportRow = {
   monthLabel: string;
@@ -76,7 +76,7 @@ export async function buildChitReportPdf(data: ChitReportData): Promise<Buffer> 
       .fontSize(10)
       .fillColor("#555")
       .text(
-        `Total: ${formatCurrency(data.totalAmount)}  ·  ${data.numberOfMonths} months  ·  ${data.numberOfMembers} members`
+        `Total: ${formatCurrencyPdf(data.totalAmount)}  ·  ${data.numberOfMonths} months  ·  ${data.numberOfMembers} members`
       );
     doc.moveDown(1);
     doc.fillColor("#000");
@@ -104,24 +104,24 @@ export async function buildChitReportPdf(data: ChitReportData): Promise<Buffer> 
       const y = doc.y;
       doc.text(row.monthLabel, colX[0], y, { width: 110 });
       doc.text(row.status.replace("_", " "), colX[1], y, { width: 85 });
-      doc.text(row.auctionAmount ? formatCurrency(row.auctionAmount) : "-", colX[2], y, {
+      doc.text(row.auctionAmount ? formatCurrencyPdf(row.auctionAmount) : "-", colX[2], y, {
         width: 85,
       });
       doc.text(
-        row.agentCommission ? formatCurrency(row.agentCommission) : "-",
+        row.agentCommission ? formatCurrencyPdf(row.agentCommission) : "-",
         colX[3],
         y,
         { width: 85 }
       );
       doc.text(
-        row.payablePerPerson ? formatCurrency(row.payablePerPerson) : "-",
+        row.payablePerPerson ? formatCurrencyPdf(row.payablePerPerson) : "-",
         colX[4],
         y,
         { width: 85 }
       );
       doc.text(row.winnerName ?? "-", colX[5], y, { width: 105 });
       doc.text(`${row.membersPaid}/${row.totalMembers}`, colX[6], y, { width: 75 });
-      doc.text(formatCurrency(row.collected), colX[7], y, { width: 90 });
+      doc.text(formatCurrencyPdf(row.collected), colX[7], y, { width: 90 });
       doc.moveDown(0.6);
     });
 

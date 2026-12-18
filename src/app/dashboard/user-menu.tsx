@@ -1,11 +1,11 @@
 "use client";
 
-import { ChevronDown, LogOut } from "lucide-react";
+import Link from "next/link";
+import { ChevronDown, LogOut, UserCircle } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -38,13 +38,18 @@ export function UserMenu({
         </Avatar>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuLabel className="flex flex-col gap-0.5 px-2 py-1.5">
+        {/* Plain div: Base UI's GroupLabel must live inside a Menu.Group and
+            throws (error #31) otherwise, which crashed the whole menu. */}
+        <div className="flex flex-col gap-0.5 px-2 py-1.5">
           <span className="text-sm font-medium text-foreground">
             {fullName}
           </span>
           <span className="text-xs text-muted-foreground">{email}</span>
-        </DropdownMenuLabel>
+        </div>
         <DropdownMenuSeparator />
+        <DropdownMenuItem render={<Link href="/dashboard/account" />}>
+          <UserCircle /> Account &amp; settings
+        </DropdownMenuItem>
         <form action={logout}>
           <DropdownMenuItem
             variant="destructive"

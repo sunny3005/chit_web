@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import type { ActionResult } from "@/lib/auth/actions";
 import { MONTH_NAMES } from "@/lib/format";
-import { calculateAuction } from "@/lib/chits/calculation";
+import { calculateAuction, validateAuctionInput } from "@/lib/chits/calculation";
 
 const chitSchema = z.object({
   name: z.string().trim().min(2, "Chit name is required"),
@@ -121,33 +121,63 @@ export async function updateChitMembers(
   memberIds: string[]
 ): Promise<ActionResult> {
   const ownerId = await requireUserId();
+  const uniqueIds = Array.from(new Set(memberIds));
 
-  const chit = await prisma.chit.findFirst({ where: { id: chitId, ownerId } });
+  const chit = await prisma.chit.findFirst({
+    where: { id: chitId, ownerId },
+    include: {
+      chitMembers: {
+        include: {
+          member: true,
+          payments: { where: { amountPaid: { gt: 0 } }, select: { id: true } },
+        },
+      },
+    },
+  });
   if (!chit) {
     return { error: "Chit not found." };
   }
 
-  if (memberIds.length > chit.numberOfMembers) {
+  if (uniqueIds.length > chit.numberOfMembers) {
     return {
-      error: `You selected ${memberIds.length} members, but this chit only allows ${chit.numberOfMembers}.`,
+      error: `You selected ${uniqueIds.length} members, but this chit only allows ${chit.numberOfMembers}.`,
     };
   }
 
   const members = await prisma.member.findMany({
-    where: { id: { in: memberIds }, ownerId },
+    where: { id: { in: uniqueIds }, ownerId },
   });
-  if (members.length !== memberIds.length) {
+  if (members.length !== uniqueIds.length) {
     return { error: "One or more selected members were not found." };
   }
 
+  const selected = new Set(uniqueIds);
+  const existingMemberIds = new Set(chit.chitMembers.map((cm) => cm.memberId));
+  const toRemove = chit.chitMembers.filter((cm) => !selected.has(cm.memberId));
+  const toAdd = uniqueIds.filter((id) => !existingMemberIds.has(id));
+
+  // Never silently destroy financial history: members with payments or a
+  // prized month must be kept.
+  const locked = toRemove.find((cm) => cm.prized || cm.payments.length > 0);
+  if (locked) {
+    return {
+      error: `${locked.member.name} has ${
+        locked.prized ? "already won a month" : "recorded payments"
+      } in this chit and cannot be removed.`,
+    };
+  }
+
   await prisma.$transaction([
-    prisma.chitMember.deleteMany({ where: { chitId } }),
+    prisma.chitMember.deleteMany({
+      where: { id: { in: toRemove.map((cm) => cm.id) } },
+    }),
     prisma.chitMember.createMany({
-      data: memberIds.map((memberId) => ({ chitId, memberId })),
+      data: toAdd.map((memberId) => ({ chitId, memberId })),
     }),
   ]);
 
   revalidatePath(`/dashboard/chits/${chitId}`);
+  revalidatePath("/dashboard/chits");
   return { success: true };
 }
 
@@ -217,6 +247,14 @@ export async function updateChitDetails(
 
   const { name, totalAmount, numberOfMonths, description, startMonth, startYear } =
     parsed.data;
+
+  const hasAnyProgress = chit.monthlyAuctions.some((m) => m.status !== "PENDING");
+  if (hasAnyProgress && totalAmount !== Number(chit.totalAmount)) {
+    return {
+      error:
+        "The chit amount can't be changed once an auction has been recorded, because past calculations would no longer match.",
+    };
+  }
 
   if (numberOfMonths < chit.monthlyAuctions.length) {
     const removedMonths = chit.monthlyAuctions.slice(numberOfMonths);
@@ -303,16 +341,26 @@ const auctionSchema = z.object({
   auctionAmount: z.coerce.number().min(0),
 });
 
+export type AuctionCalculation = {
+  commissionPercent: string;
+  auctionAmount: string;
+  agentCommission: string;
+  netAmount: string;
+  dividend: string;
+  dividendPerMember: string;
+  payablePerPerson: string;
+};
+
 export async function recordAuctionResult(
   monthlyAuctionId: string,
   input: {
     commissionPercent: number | string;
     auctionAmount: number | string;
   }
-): Promise<ActionResult> {
+): Promise<{ error: string } | { success: true; calculation: AuctionCalculation }> {
   const parsed = auctionSchema.safeParse(input);
   if (!parsed.success) {
-    return { error: parsed.error.issues[0].message };
+    return { error: "Enter a valid auction amount and commission." };
   }
   const ownerId = await requireUserId();
 
@@ -323,12 +371,22 @@ export async function recordAuctionResult(
   if (!auction) {
     return { error: "Auction not found." };
   }
+  if (auction.status === "COMPLETED") {
+    return { error: "This month is completed. Reopen it to change the result." };
+  }
 
   const { commissionPercent, auctionAmount } = parsed.data;
   const chitAmount = Number(auction.chit.totalAmount);
+  const totalMembers = auction.chit.numberOfMembers;
 
-  if (auctionAmount > chitAmount) {
-    return { error: "Auction amount cannot exceed the chit amount." };
+  const validation = validateAuctionInput({
+    chitAmount,
+    commissionPercent,
+    auctionAmount,
+    totalMembers,
+  });
+  if (!validation.ok) {
+    return { error: validation.error };
   }
 
   const result = calculateAuction({
@@ -336,7 +394,7 @@ export async function recordAuctionResult(
     chitAmount,
     totalMonths: auction.chit.numberOfMonths,
     commissionPercent,
-    totalMembers: auction.chit.numberOfMembers,
+    totalMembers,
     auctionAmount,
   });
 
@@ -354,7 +412,18 @@ export async function recordAuctionResult(
 
   revalidatePath(`/dashboard/chits/${auction.chitId}`);
   revalidatePath(`/dashboard/chits/${auction.chitId}/auctions/${monthlyAuctionId}`);
-  return { success: true };
+  return {
+    success: true,
+    calculation: {
+      commissionPercent: String(result.commissionPercent),
+      auctionAmount: String(result.auctionAmount),
+      agentCommission: String(result.agentCommission),
+      netAmount: String(result.netAmount),
+      dividend: String(result.dividend),
+      dividendPerMember: String(result.dividendPerMember),
+      payablePerPerson: String(result.payablePerPerson),
+    },
+  };
 }
 
 export async function setAuctionWinner(
@@ -380,6 +449,9 @@ export async function setAuctionWinner(
   if (!chitMember) {
     return { error: "Member not found in this chit." };
   }
+  if (auction.winnerChitMemberId === chitMemberId) {
+    return { success: true };
+  }
   if (chitMember.prized) {
     return {
       error: "This member already won a previous month and cannot win again.",
@@ -387,6 +459,15 @@ export async function setAuctionWinner(
   }
 
   await prisma.$transaction([
+    // Release the previous winner of this month, if any.
+    ...(auction.winnerChitMemberId
+      ? [
+          prisma.chitMember.update({
+            where: { id: auction.winnerChitMemberId },
+            data: { prized: false, prizedMonth: null },
+          }),
+        ]
+      : []),
     prisma.monthlyAuction.update({
       where: { id: monthlyAuctionId },
       data: { winnerChitMemberId: chitMemberId },
@@ -447,10 +528,38 @@ export async function markAuctionCompleted(
   if (auction.status !== "AUCTION_DONE") {
     return { error: "Record the auction result before marking it completed." };
   }
+  if (!auction.winnerChitMemberId) {
+    return { error: "Select this month's winner before marking it completed." };
+  }
 
   await prisma.monthlyAuction.update({
     where: { id: monthlyAuctionId },
     data: { status: "COMPLETED" },
+  });
+
+  revalidatePath(`/dashboard/chits/${auction.chitId}`);
+  revalidatePath(`/dashboard/chits/${auction.chitId}/auctions/${monthlyAuctionId}`);
+  return { success: true };
+}
+
+export async function reopenAuction(
+  monthlyAuctionId: string
+): Promise<ActionResult> {
+  const ownerId = await requireUserId();
+
+  const auction = await prisma.monthlyAuction.findFirst({
+    where: { id: monthlyAuctionId, chit: { ownerId } },
+  });
+  if (!auction) {
+    return { error: "Auction not found." };
+  }
+  if (auction.status !== "COMPLETED") {
+    return { success: true };
+  }
+
+  await prisma.monthlyAuction.update({
+    where: { id: monthlyAuctionId },
+    data: { status: "AUCTION_DONE" },
   });
 
   revalidatePath(`/dashboard/chits/${auction.chitId}`);
