@@ -1,11 +1,13 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { prisma } from "@/lib/prisma";
 import {
   emailSchema,
+  onboardingSchema,
   otpSchema,
   passwordSchema,
   signupSchema,
@@ -271,11 +273,38 @@ export async function changePassword(input: {
   return { success: true };
 }
 
+/** First-login onboarding: the organiser's name and the chit name shown in the app. */
+export async function completeOnboarding(input: {
+  fullName: string;
+  businessName: string;
+}): Promise<ActionResult> {
+  const parsed = onboardingSchema.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Please log in again." };
+
+  const updated = await prisma.profile.updateMany({
+    where: { id: user.id },
+    data: parsed.data,
+  });
+  if (updated.count === 0) return { error: "Finish creating your account first." };
+  revalidatePath("/dashboard", "layout");
+  return { success: true };
+}
+
 export async function updateProfileDetails(input: {
   fullName: string;
   phone: string;
+  businessName?: string;
 }): Promise<ActionResult> {
-  const parsed = signupSchema.pick({ fullName: true, phone: true }).safeParse(input);
+  const parsed = signupSchema
+    .pick({ fullName: true, phone: true })
+    .extend({ businessName: onboardingSchema.shape.businessName.optional() })
+    .safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
 
   const supabase = await createClient();
@@ -292,7 +321,11 @@ export async function updateProfileDetails(input: {
 
   await prisma.profile.update({
     where: { id: user.id },
-    data: { fullName: parsed.data.fullName, phone: parsed.data.phone },
+    data: {
+      fullName: parsed.data.fullName,
+      phone: parsed.data.phone,
+      ...(parsed.data.businessName ? { businessName: parsed.data.businessName } : {}),
+    },
   });
   return { success: true };
 }

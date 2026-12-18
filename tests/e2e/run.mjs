@@ -79,11 +79,20 @@ await t("correct code -> set password (mismatch + weak rejected)", async () => {
   await page.getByText("Passwords do not match").waitFor();
 });
 
-await t("password set -> lands on dashboard with mobile bottom nav", async () => {
+await t("first login asks for name + chit name, then shows it everywhere", async () => {
   await fill("Confirm password", "secret123");
   await page.getByRole("button", { name: /Finish/ }).click();
+  await page.waitForURL(/\/welcome$/);
+  await page.goto(`${BASE}/dashboard`); // cannot skip onboarding
+  await page.waitForURL(/\/welcome$/);
+  await page.getByLabel("Chit name", { exact: true }).fill("X");
+  await page.getByRole("button", { name: "Continue to dashboard" }).click();
+  await page.getByText("Enter your chit name").waitFor();
+  await page.getByLabel("Chit name", { exact: true }).fill("Sri Lakshmi Chits");
+  await page.getByRole("button", { name: "Continue to dashboard" }).click();
   await page.waitForURL(/\/dashboard$/);
-  await page.getByText("Welcome back").waitFor();
+  await page.getByText("Welcome back, Owner").waitFor();
+  await page.locator("header").getByText("Sri Lakshmi Chits").waitFor();
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Members" }).waitFor();
   await page.screenshot({ path: `${SHOTS}/dashboard-mobile.png` });
 });

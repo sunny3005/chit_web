@@ -64,3 +64,7 @@ npm run build && npm start         # then, with the mock auth server, `npm run t
 `npm run test:e2e` drives the real app in Chromium against `tests/e2e/mock-gotrue.mjs` (a fake
 Supabase Auth) — 19 steps covering register -> verify -> password -> chits -> auction -> logout ->
 forgot password -> login -> delete account.
+
+## Database change in this release
+`profiles.business_name` (nullable) was added. Run `npx prisma db push` against your Supabase database
+before deploying. Existing accounts are asked for their chit name on their next login.

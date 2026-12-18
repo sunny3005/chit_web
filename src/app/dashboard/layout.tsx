@@ -27,6 +27,11 @@ export default async function DashboardLayout({
     redirect(`/verify-otp?email=${encodeURIComponent(user.email ?? "")}`);
   }
 
+  // First login: ask for their name and chit name before anything else.
+  if (!profile.businessName) {
+    redirect("/welcome");
+  }
+
   return (
     <div className="flex min-h-screen flex-col bg-muted/30">
       <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur-md">
@@ -37,7 +42,9 @@ export default async function DashboardLayout({
               className="flex items-center gap-1.5 text-lg font-bold tracking-tight text-red-600"
             >
               <Wallet className="size-5" />
-              Chits<span className="text-foreground">Manager</span>
+              <span className="max-w-[10rem] truncate sm:max-w-xs">
+                {profile.businessName}
+              </span>
             </Link>
             <DashboardNav />
           </div>

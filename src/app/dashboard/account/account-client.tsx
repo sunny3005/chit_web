@@ -31,11 +31,12 @@ import {
   deleteAccount,
   updateProfileDetails,
 } from "@/lib/auth/actions";
-import { passwordSchema, phoneSchema } from "@/lib/auth/schemas";
+import { onboardingSchema, passwordSchema, phoneSchema } from "@/lib/auth/schemas";
 
 const profileSchema = z.object({
   fullName: z.string().trim().min(2, "Full name is required"),
   phone: phoneSchema,
+  businessName: onboardingSchema.shape.businessName,
 });
 
 const passwordFormSchema = z
@@ -53,10 +54,12 @@ export function AccountClient({
   fullName,
   email,
   phone,
+  businessName,
 }: {
   fullName: string;
   email: string;
   phone: string;
+  businessName: string;
 }) {
   const router = useRouter();
   const [savingProfile, setSavingProfile] = useState(false);
@@ -67,7 +70,7 @@ export function AccountClient({
 
   const profileForm = useForm<z.input<typeof profileSchema>>({
     resolver: zodResolver(profileSchema),
-    defaultValues: { fullName, phone },
+    defaultValues: { fullName, phone, businessName },
   });
   const passwordForm = useForm<z.infer<typeof passwordFormSchema>>({
     resolver: zodResolver(passwordFormSchema),
@@ -123,6 +126,17 @@ export function AccountClient({
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Full name</FormLabel>
+                    <FormControl><Input {...field} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={profileForm.control}
+                name="businessName"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Chit name</FormLabel>
                     <FormControl><Input {...field} /></FormControl>
                     <FormMessage />
                   </FormItem>

@@ -119,6 +119,29 @@ describe("forgot password flow", () => {
   });
 });
 
+describe("onboarding and per-login data separation", () => {
+  it("asks for name + chit name once, validates, and keeps each login's data private", async () => {
+    await register("one@x.com", "9000000020", "Org One");
+    expect((await prisma.profile.findFirstOrThrow()).businessName).toBeNull();
+    err(await auth.completeOnboarding({ fullName: "O", businessName: "Sri Lakshmi Chits" }), /name/i);
+    err(await auth.completeOnboarding({ fullName: "Org One", businessName: "A" }), /chit name/i);
+    ok(await auth.completeOnboarding({ fullName: "Org One", businessName: "  Sri Lakshmi Chits " }));
+    expect((await prisma.profile.findFirstOrThrow()).businessName).toBe("Sri Lakshmi Chits");
+    ok(await members.createMember({ name: "Shared Name", phone: "9444444444" }));
+
+    await auth.logout().catch(() => {});
+    await register("two@x.com", "9000000021", "Org Two");
+    ok(await auth.completeOnboarding({ fullName: "Org Two", businessName: "Balaji Chit Fund" }));
+    // Same member name/phone is allowed for a different organiser, and sees none of org one's data.
+    ok(await members.createMember({ name: "Shared Name", phone: "9444444444" }));
+    const two = await prisma.profile.findFirstOrThrow({ where: { email: "two@x.com" } });
+    expect(await prisma.member.count({ where: { ownerId: two.id } })).toBe(1);
+    expect(await prisma.member.count()).toBe(2);
+    ok(await auth.updateProfileDetails({ fullName: "Org Two", phone: "9000000021", businessName: "Balaji Chits" }));
+    expect((await prisma.profile.findUniqueOrThrow({ where: { id: two.id } })).businessName).toBe("Balaji Chits");
+  });
+});
+
 describe("account management", () => {
   it("changes password only with the correct current one", async () => {
     await register("c@x.com", "9000000003", "Chg", "firstpass1");

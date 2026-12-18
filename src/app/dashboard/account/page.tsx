@@ -18,6 +18,7 @@ export default async function AccountPage() {
       fullName={profile.fullName}
       email={profile.email}
       phone={profile.phone}
+      businessName={profile.businessName ?? ""}
     />
   );
 }

@@ -40,6 +40,8 @@ model Profile {
   email     String   @unique
   phone     String   @unique
   avatarUrl String?
+  /// The organiser's chit business name shown across the app. Null until onboarding is completed.
+  businessName String?
   theme     Theme    @default(SYSTEM)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

@@ -57,3 +57,12 @@ export function safeRedirect(target: string | null | undefined): string {
   }
   return target;
 }
+
+export const onboardingSchema = z.object({
+  fullName: z.string().trim().min(2, "Enter your name"),
+  businessName: z
+    .string()
+    .trim()
+    .min(2, "Enter your chit name")
+    .max(60, "Chit name is too long (max 60 characters)"),
+});
