@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -25,16 +26,19 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { login } from "@/lib/auth/actions";
+import { emailSchema, safeRedirect } from "@/lib/auth/schemas";
+import { PasswordInput } from "@/components/auth/password-input";
 
 const schema = z.object({
-  email: z.string().trim().email("Enter a valid email"),
+  email: emailSchema,
   password: z.string().min(1, "Password is required"),
 });
 
 type FormValues = z.infer<typeof schema>;
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter();
+  const redirectTo = safeRedirect(useSearchParams().get("redirectTo"));
   const [submitting, setSubmitting] = useState(false);
 
   const form = useForm<FormValues>({
@@ -53,7 +57,7 @@ export default function LoginPage() {
     }
 
     toast.success("Welcome back!");
-    router.push("/dashboard");
+    router.push(redirectTo);
     router.refresh();
   }
 
@@ -79,6 +83,7 @@ export default function LoginPage() {
                     <FormControl>
                       <Input
                         type="email"
+                        autoComplete="email"
                         placeholder="jane@example.com"
                         {...field}
                       />
@@ -92,9 +97,17 @@ export default function LoginPage() {
                 name="password"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Password</FormLabel>
+                    <div className="flex items-center justify-between">
+                      <FormLabel>Password</FormLabel>
+                      <Link
+                        href="/forgot-password"
+                        className="text-xs text-red-600 hover:underline"
+                      >
+                        Forgot password?
+                      </Link>
+                    </div>
                     <FormControl>
-                      <Input type="password" {...field} />
+                      <PasswordInput autoComplete="current-password" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -119,5 +132,13 @@ export default function LoginPage() {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <LoginForm />
+    </Suspense>
   );
 }

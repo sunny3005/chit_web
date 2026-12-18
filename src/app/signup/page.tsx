@@ -25,14 +25,11 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { signup } from "@/lib/auth/actions";
+import { signupSchema } from "@/lib/auth/schemas";
 
-const schema = z.object({
-  fullName: z.string().trim().min(2, "Full name is required"),
-  email: z.string().trim().email("Enter a valid email"),
-  phone: z.string().trim().min(10, "Enter a valid phone number"),
-});
+const schema = signupSchema;
 
-type FormValues = z.infer<typeof schema>;
+type FormValues = z.input<typeof schema>;
 
 export default function SignupPage() {
   const router = useRouter();
@@ -53,8 +50,8 @@ export default function SignupPage() {
       return;
     }
 
-    toast.success("Check your email for a verification code.");
-    router.push(`/verify-otp?email=${encodeURIComponent(values.email)}`);
+    toast.success("We emailed you a verification code.");
+    router.push(`/verify-otp?email=${encodeURIComponent(values.email.trim().toLowerCase())}`);
   }
 
   return (
@@ -94,6 +91,7 @@ export default function SignupPage() {
                     <FormControl>
                       <Input
                         type="email"
+                        autoComplete="email"
                         placeholder="jane@example.com"
                         {...field}
                       />
@@ -111,6 +109,7 @@ export default function SignupPage() {
                     <FormControl>
                       <Input
                         type="tel"
+                        autoComplete="tel"
                         placeholder="+91 98765 43210"
                         {...field}
                       />
@@ -124,12 +123,18 @@ export default function SignupPage() {
                 disabled={submitting}
                 className="mt-2 bg-red-600 hover:bg-red-700"
               >
-                {submitting ? "Sending code..." : "Create Free Account"}
+                {submitting ? "Sending code..." : "Continue"}
               </Button>
             </form>
           </Form>
 
-          <p className="mt-6 text-center text-sm text-muted-foreground">
+          <p className="mt-4 text-center text-xs text-muted-foreground">
+            We&apos;ll email a code to verify it&apos;s you, then you&apos;ll choose a password.
+            By continuing you agree to our{" "}
+            <Link href="/terms" className="underline">Terms</Link> and{" "}
+            <Link href="/privacy" className="underline">Privacy Policy</Link>.
+          </p>
+          <p className="mt-4 text-center text-sm text-muted-foreground">
             Already have an account?{" "}
             <Link href="/login" className="text-red-600 hover:underline">
               Log in

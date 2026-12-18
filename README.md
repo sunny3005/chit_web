@@ -1,36 +1,14 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ChitsManager
 
-## Getting Started
+Chit-fund management for organisers: members, chits, monthly auctions, payments, passbooks, PDF/Excel
+exports. Next.js 15 + Supabase Auth + Prisma/Postgres. Ships to Google Play as a PWA/TWA.
 
-First, run the development server:
+**Auth flow:** register (name, email, phone) -> 6-digit code emailed -> choose password -> dashboard.
+Login with email + password. *Forgot password*: email -> code -> new password -> login. Account page:
+edit profile, change password, delete account.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+**Auction maths** (`src/lib/chits/calculation.ts`, all rounded to paise):
+commission = chit x %; net (winner receives) = chit - bid; dividend = bid - commission;
+dividend/member = dividend / members; payable = chit / members - dividend/member.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+See `docs/PLAY_STORE_RELEASE.md` for deployment and Play Store steps and `ARCHITECTURE.md` for design.

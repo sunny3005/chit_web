@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import PDFDocument from "pdfkit";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrencyPdf } from "@/lib/format";
 
 export type PassbookRow = {
   monthIndex: number;
@@ -92,12 +92,12 @@ export async function buildPassbookPdf(data: PassbookData): Promise<Buffer> {
       doc.text(row.monthLabel, colX[0], y, { width: 170 });
       doc.text(row.status.replace("_", " "), colX[1], y, { width: 90 });
       doc.text(
-        row.payablePerPerson ? formatCurrency(row.payablePerPerson) : "-",
+        row.payablePerPerson ? formatCurrencyPdf(row.payablePerPerson) : "-",
         colX[2],
         y,
         { width: 90 }
       );
-      doc.text(row.amountPaid ? formatCurrency(row.amountPaid) : "-", colX[3], y, {
+      doc.text(row.amountPaid ? formatCurrencyPdf(row.amountPaid) : "-", colX[3], y, {
         width: 70,
       });
       doc.text(row.paid ? "Yes" : "No", colX[4], y, { width: 50 });

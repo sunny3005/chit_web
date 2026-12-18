@@ -1,7 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Toaster } from "react-hot-toast";
 import { ThemeProvider } from "@/components/layout/theme-provider";
+import { RegisterServiceWorker } from "@/components/layout/register-sw";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -14,8 +15,18 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#dc2626",
+};
+
 export const metadata: Metadata = {
-  title: "Chits Management System",
+  title: { default: "ChitsManager", template: "%s — ChitsManager" },
+  applicationName: "ChitsManager",
+  appleWebApp: { capable: true, title: "ChitsManager", statusBarStyle: "default" },
+  icons: { apple: "/icons/icon-192.png" },
   description: "Manage chit funds, members and monthly auctions with ease.",
 };
 
@@ -37,6 +48,7 @@ export default function RootLayout({
         >
           {children}
           <Toaster position="top-center" />
+          <RegisterServiceWorker />
         </ThemeProvider>
       </body>
     </html>

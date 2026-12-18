@@ -5,10 +5,11 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import type { ActionResult } from "@/lib/auth/actions";
+import { phoneSchema } from "@/lib/auth/schemas";
 
 const memberSchema = z.object({
   name: z.string().trim().min(2, "Name is required"),
-  phone: z.string().trim().min(10, "Enter a valid phone number"),
+  phone: phoneSchema,
   email: z
     .string()
     .trim()
@@ -113,9 +114,18 @@ export async function updateMember(
 export async function deleteMember(id: string): Promise<ActionResult> {
   const ownerId = await requireUserId();
 
-  const member = await prisma.member.findFirst({ where: { id, ownerId } });
+  const member = await prisma.member.findFirst({
+    where: { id, ownerId },
+    include: { chitMembers: { include: { chit: { select: { name: true } } } } },
+  });
   if (!member) {
     return { error: "Member not found." };
+  }
+  if (member.chitMembers.length > 0) {
+    const names = member.chitMembers.map((cm) => cm.chit.name).join(", ");
+    return {
+      error: `${member.name} is part of ${names}. Remove them from the chit first.`,
+    };
   }
 
   await prisma.member.delete({ where: { id } });

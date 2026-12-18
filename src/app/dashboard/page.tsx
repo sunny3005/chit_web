@@ -21,7 +21,11 @@ export default async function DashboardPage() {
     redirect("/login");
   }
 
-  const [chitCount, memberCount, activeChits, recentChits] = await Promise.all([
+  const [profile, chitCount, memberCount, activeChits, recentChits] = await Promise.all([
+    prisma.profile.findUnique({
+      where: { id: user.id },
+      select: { fullName: true, businessName: true },
+    }),
     prisma.chit.count({ where: { ownerId: user.id } }),
     prisma.member.count({ where: { ownerId: user.id } }),
     prisma.chit.count({ where: { ownerId: user.id, status: "ACTIVE" } }),
@@ -53,10 +57,10 @@ export default async function DashboardPage() {
             <div>
               <p className="text-sm text-red-100">{today}</p>
               <h1 className="mt-1 text-2xl font-bold tracking-tight">
-                Welcome back 👋
+                Welcome back, {profile?.fullName.split(" ")[0]} 👋
               </h1>
               <p className="mt-1 text-sm text-red-100">
-                Here&apos;s what&apos;s happening with your chits today.
+                Here&apos;s what&apos;s happening at {profile?.businessName} today.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">

@@ -52,6 +52,7 @@ import { ShareCalculation } from "@/components/shared/share-calculation";
 import {
   recordAuctionResult,
   markAuctionCompleted,
+  reopenAuction,
   saveMemberPayment,
   setAuctionWinner,
   clearAuctionWinner,
@@ -297,26 +298,21 @@ export function AuctionDetailClient({
 
     toast.success("Auction result saved.");
     setStatus("AUCTION_DONE");
+    // Always show exactly what the server calculated and stored.
+    setCalculation(result.calculation);
+  }
 
-    const chit = Number(chitAmount);
-    const auctionAmount = values.auctionAmount;
-    const agentCommission = (chit * values.commissionPercent) / 100;
-    const netAmount = chit - auctionAmount;
-    const dividend = auctionAmount - agentCommission;
-    const dividendPerMember = dividend / members.length || 0;
-    const payablePerPerson = dividendPerMember
-      ? chit / members.length - dividendPerMember
-      : 0;
+  async function onReopen() {
+    setSubmitting(true);
+    const result = await reopenAuction(auction.id);
+    setSubmitting(false);
 
-    setCalculation({
-      commissionPercent: String(values.commissionPercent),
-      auctionAmount: String(auctionAmount),
-      agentCommission: String(agentCommission),
-      netAmount: String(netAmount),
-      dividend: String(dividend),
-      dividendPerMember: String(dividendPerMember),
-      payablePerPerson: String(payablePerPerson),
-    });
+    if ("error" in result) {
+      toast.error(result.error);
+      return;
+    }
+    setStatus("AUCTION_DONE");
+    toast.success("Month reopened.");
   }
 
   async function onMarkCompleted() {
@@ -452,10 +448,12 @@ export function AuctionDetailClient({
                   />
                   <Button
                     type="submit"
-                    disabled={submitting}
+                    disabled={submitting || status === "COMPLETED"}
                     className="bg-red-600 hover:bg-red-700"
                   >
-                    {submitting
+                    {status === "COMPLETED"
+                      ? "Month completed"
+                      : submitting
                       ? "Saving..."
                       : calculation
                         ? "Update Result"
@@ -541,7 +539,7 @@ export function AuctionDetailClient({
                 <div className="flex flex-col">
                   {members.map((member) => (
                     <MemberPaymentRowItem
-                      key={member.chitMemberId}
+                      key={`${member.chitMemberId}-${calculation?.payablePerPerson ?? "none"}`}
                       auctionId={auction.id}
                       member={{
                         ...member,
@@ -614,10 +612,21 @@ export function AuctionDetailClient({
                     <Button
                       variant="outline"
                       className="mt-4"
-                      disabled={submitting}
+                      disabled={submitting || !winnerId}
                       onClick={onMarkCompleted}
                     >
-                      <CheckCircle2 className="size-4" /> Mark Month Completed
+                      <CheckCircle2 className="size-4" />{" "}
+                      {winnerId ? "Mark Month Completed" : "Select a winner to complete"}
+                    </Button>
+                  )}
+                  {status === "COMPLETED" && (
+                    <Button
+                      variant="ghost"
+                      className="mt-4"
+                      disabled={submitting}
+                      onClick={onReopen}
+                    >
+                      Reopen month to edit
                     </Button>
                   )}
                 </div>

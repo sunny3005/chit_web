@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { Wallet } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
-import { DashboardNav } from "./dashboard-nav";
+import { DashboardNav, MobileNav } from "./dashboard-nav";
 import { UserMenu } from "./user-menu";
 
 export default async function DashboardLayout({
@@ -20,24 +20,16 @@ export default async function DashboardLayout({
     redirect("/login");
   }
 
-  let profile = await prisma.profile.findUnique({ where: { id: user.id } });
+  const profile = await prisma.profile.findUnique({ where: { id: user.id } });
 
+  // Verified the email code but never finished choosing a password.
   if (!profile) {
-    const fullName =
-      (user.user_metadata?.full_name as string | undefined) ?? user.email!;
-    const phone =
-      (user.user_metadata?.phone as string | undefined) ?? user.id;
+    redirect(`/verify-otp?email=${encodeURIComponent(user.email ?? "")}`);
+  }
 
-    profile = await prisma.profile.upsert({
-      where: { id: user.id },
-      update: {},
-      create: {
-        id: user.id,
-        fullName,
-        email: user.email!,
-        phone,
-      },
-    });
+  // First login: ask for their name and chit name before anything else.
+  if (!profile.businessName) {
+    redirect("/welcome");
   }
 
   return (
@@ -50,7 +42,9 @@ export default async function DashboardLayout({
               className="flex items-center gap-1.5 text-lg font-bold tracking-tight text-red-600"
             >
               <Wallet className="size-5" />
-              Chits<span className="text-foreground">Manager</span>
+              <span className="max-w-[10rem] truncate sm:max-w-xs">
+                {profile.businessName}
+              </span>
             </Link>
             <DashboardNav />
           </div>
@@ -58,10 +52,11 @@ export default async function DashboardLayout({
         </div>
       </header>
       <main className="flex-1">
-        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+        <div className="mx-auto max-w-6xl px-4 py-6 pb-24 sm:px-6 sm:py-8 sm:pb-8">
           {children}
         </div>
       </main>
+      <MobileNav />
     </div>
   );
 }
