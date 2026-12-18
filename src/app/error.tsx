@@ -25,6 +25,9 @@ export default function GlobalError({
         <p className="mt-1 text-muted-foreground">
           An unexpected error occurred. You can try again or head back home.
         </p>
+        {error.digest && (
+          <p className="mt-2 text-xs text-muted-foreground">Error ID: {error.digest}</p>
+        )}
       </div>
       <div className="flex gap-2">
         <Button variant="outline" onClick={() => reset()}>
