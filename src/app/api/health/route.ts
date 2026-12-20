@@ -34,6 +34,36 @@ export async function GET() {
     };
   }
 
-  const ok = Object.values(env).every(Boolean) && database.ok;
-  return NextResponse.json({ ok, env, database }, { status: ok ? 200 : 503 });
+  // Can the server reach Supabase Auth with the configured URL + anon key?
+  let auth: { ok: boolean; problem?: string } = { ok: true };
+  try {
+    const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/settings`, {
+      headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "" },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) {
+      auth = {
+        ok: false,
+        problem:
+          res.status === 401 || res.status === 403
+            ? "Supabase rejected the anon key: copy NEXT_PUBLIC_SUPABASE_ANON_KEY again from Supabase -> Settings -> API."
+            : `Supabase Auth answered HTTP ${res.status}.`,
+      };
+    } else {
+      const settings = (await res.json()) as { mailer_autoconfirm?: boolean; external?: { email?: boolean } };
+      if (settings.external?.email === false) {
+        auth = { ok: false, problem: "Email sign-in is turned off in Supabase -> Authentication -> Providers." };
+      }
+    }
+  } catch {
+    auth = {
+      ok: false,
+      problem: "Cannot reach Supabase Auth: check NEXT_PUBLIC_SUPABASE_URL (https://<project-ref>.supabase.co, no trailing path).",
+    };
+  }
+
+  // Only SERVICE_ROLE_KEY is optional for sign-up (it is needed for "Delete account").
+  const required = envNames.filter((n) => n !== "SUPABASE_SERVICE_ROLE_KEY");
+  const ok = required.every((n) => env[n]) && database.ok && auth.ok;
+  return NextResponse.json({ ok, env, database, auth }, { status: ok ? 200 : 503 });
 }
