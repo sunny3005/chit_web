@@ -1,5 +1,6 @@
 "use client";
 
+import { runAction } from "@/lib/run-action";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -34,7 +35,7 @@ export default function ForgotPasswordPage() {
 
   async function onSubmit(values: FormValues) {
     setSubmitting(true);
-    const result = await requestPasswordReset(values);
+    const result = await runAction(() => requestPasswordReset(values));
     setSubmitting(false);
     if ("error" in result) {
       toast.error(result.error);

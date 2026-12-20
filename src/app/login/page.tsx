@@ -1,5 +1,6 @@
 "use client";
 
+import { runAction } from "@/lib/run-action";
 import Link from "next/link";
 import { Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -48,7 +49,7 @@ function LoginForm() {
 
   async function onSubmit(values: FormValues) {
     setSubmitting(true);
-    const result = await login(values);
+    const result = await runAction(() => login(values));
     setSubmitting(false);
 
     if ("error" in result) {

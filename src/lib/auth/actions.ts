@@ -15,13 +15,33 @@ import {
 
 export type ActionResult = { error: string } | { success: true };
 
-function mapAuthError(error: { code?: string; message: string }): string {
+/** Turns unexpected failures (network, DB, provider) into a readable error and logs them. */
+async function guard(
+  name: string,
+  fn: () => Promise<ActionResult>
+): Promise<ActionResult> {
+  try {
+    return await fn();
+  } catch (e) {
+    if (e instanceof Error && e.message.startsWith("NEXT_REDIRECT")) throw e;
+    console.error(`[auth:${name}]`, e);
+    return { error: "Something went wrong on our side. Please try again in a moment." };
+  }
+}
+
+
+function mapAuthError(error: { code?: string; message: string; name?: string }): string {
+  if (/fetch failed|Retryable|ECONN|timeout/i.test(`${error.name ?? ""} ${error.message}`)) {
+    return "We couldn't reach the login service. Please try again in a minute.";
+  }
   switch (error.code) {
     case "over_email_send_rate_limit":
     case "over_request_rate_limit":
       return "Too many requests. Please wait a minute and try again.";
     case "otp_expired":
       return "That code has expired. Request a new one.";
+    case "email_address_not_authorized":
+      return "Our email service isn't set up for this address yet. Please contact support.";
     case "same_password":
       return "Your new password must be different from the old one.";
     case "weak_password":
@@ -36,7 +56,7 @@ function mapAuthError(error: { code?: string; message: string }): string {
 /* ------------------------------ Registration ----------------------------- */
 
 /** Step 1 of registration: collect details, email a one-time code. */
-export async function signup(input: {
+async function signupImpl(input: {
   fullName: string;
   email: string;
   phone: string;
@@ -64,7 +84,7 @@ export async function signup(input: {
 }
 
 /** Re-send the registration code without re-collecting details. */
-export async function resendSignupCode(input: {
+async function resendSignupCodeImpl(input: {
   email: string;
 }): Promise<ActionResult> {
   const parsed = emailSchema.safeParse(input.email);
@@ -87,7 +107,7 @@ async function sendEmailCode(
 }
 
 /** Step 2: verify the emailed code. Signs the user in (no password yet). */
-export async function verifyEmailCode(input: {
+async function verifyEmailCodeImpl(input: {
   email: string;
   token: string;
 }): Promise<ActionResult> {
@@ -113,7 +133,7 @@ export async function verifyEmailCode(input: {
  * Step 3: choose a password. For a brand-new user this also creates the
  * profile row, which is what marks registration as complete.
  */
-export async function setPassword(input: {
+async function setPasswordImpl(input: {
   password: string;
 }): Promise<ActionResult> {
   const parsed = passwordSchema.safeParse(input.password);
@@ -176,7 +196,7 @@ export async function getRegistrationState(): Promise<{
 
 /* --------------------------------- Login --------------------------------- */
 
-export async function login(input: {
+async function loginImpl(input: {
   email: string;
   password: string;
 }): Promise<ActionResult> {
@@ -211,7 +231,7 @@ export async function logout(): Promise<void> {
  * Always reports success so the form can't be used to discover which emails
  * are registered. A code is only actually sent for existing accounts.
  */
-export async function requestPasswordReset(input: {
+async function requestPasswordResetImpl(input: {
   email: string;
 }): Promise<ActionResult> {
   const email = emailSchema.safeParse(input.email);
@@ -225,7 +245,7 @@ export async function requestPasswordReset(input: {
 }
 
 /** Set a new password once the emailed code has signed the user in. */
-export async function resetPassword(input: {
+async function resetPasswordImpl(input: {
   password: string;
 }): Promise<ActionResult> {
   const parsed = passwordSchema.safeParse(input.password);
@@ -249,7 +269,7 @@ export async function resetPassword(input: {
 
 /* -------------------------------- Account -------------------------------- */
 
-export async function changePassword(input: {
+async function changePasswordImpl(input: {
   currentPassword: string;
   newPassword: string;
 }): Promise<ActionResult> {
@@ -274,7 +294,7 @@ export async function changePassword(input: {
 }
 
 /** First-login onboarding: the organiser's name and the chit name shown in the app. */
-export async function completeOnboarding(input: {
+async function completeOnboardingImpl(input: {
   fullName: string;
   businessName: string;
 }): Promise<ActionResult> {
@@ -296,7 +316,7 @@ export async function completeOnboarding(input: {
   return { success: true };
 }
 
-export async function updateProfileDetails(input: {
+async function updateProfileDetailsImpl(input: {
   fullName: string;
   phone: string;
   businessName?: string;
@@ -331,7 +351,7 @@ export async function updateProfileDetails(input: {
 }
 
 /** Permanently deletes the account and all of its data (Play Store policy). */
-export async function deleteAccount(input: {
+async function deleteAccountImpl(input: {
   password: string;
 }): Promise<ActionResult> {
   const supabase = await createClient();
@@ -360,3 +380,50 @@ export async function deleteAccount(input: {
   await supabase.auth.signOut();
   return { success: true };
 }
+
+/* --- Public actions: every one is wrapped so failures never leave a form hanging --- */
+
+export async function signup(...args: Parameters<typeof signupImpl>): Promise<ActionResult> {
+  return guard("signup", () => signupImpl(...args));
+}
+
+export async function resendSignupCode(...args: Parameters<typeof resendSignupCodeImpl>): Promise<ActionResult> {
+  return guard("resendSignupCode", () => resendSignupCodeImpl(...args));
+}
+
+export async function verifyEmailCode(...args: Parameters<typeof verifyEmailCodeImpl>): Promise<ActionResult> {
+  return guard("verifyEmailCode", () => verifyEmailCodeImpl(...args));
+}
+
+export async function setPassword(...args: Parameters<typeof setPasswordImpl>): Promise<ActionResult> {
+  return guard("setPassword", () => setPasswordImpl(...args));
+}
+
+export async function login(...args: Parameters<typeof loginImpl>): Promise<ActionResult> {
+  return guard("login", () => loginImpl(...args));
+}
+
+export async function requestPasswordReset(...args: Parameters<typeof requestPasswordResetImpl>): Promise<ActionResult> {
+  return guard("requestPasswordReset", () => requestPasswordResetImpl(...args));
+}
+
+export async function resetPassword(...args: Parameters<typeof resetPasswordImpl>): Promise<ActionResult> {
+  return guard("resetPassword", () => resetPasswordImpl(...args));
+}
+
+export async function changePassword(...args: Parameters<typeof changePasswordImpl>): Promise<ActionResult> {
+  return guard("changePassword", () => changePasswordImpl(...args));
+}
+
+export async function completeOnboarding(...args: Parameters<typeof completeOnboardingImpl>): Promise<ActionResult> {
+  return guard("completeOnboarding", () => completeOnboardingImpl(...args));
+}
+
+export async function updateProfileDetails(...args: Parameters<typeof updateProfileDetailsImpl>): Promise<ActionResult> {
+  return guard("updateProfileDetails", () => updateProfileDetailsImpl(...args));
+}
+
+export async function deleteAccount(...args: Parameters<typeof deleteAccountImpl>): Promise<ActionResult> {
+  return guard("deleteAccount", () => deleteAccountImpl(...args));
+}
+

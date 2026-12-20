@@ -1,5 +1,6 @@
 "use client";
 
+import { runAction } from "@/lib/run-action";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -33,7 +34,7 @@ export function WelcomeForm({ fullName }: { fullName: string }) {
 
   async function onSubmit(values: Values) {
     setSubmitting(true);
-    const result = await completeOnboarding(values);
+    const result = await runAction(() => completeOnboarding(values));
     setSubmitting(false);
     if ("error" in result) return toast.error(result.error);
     toast.success("All set! Let's manage your chits.");

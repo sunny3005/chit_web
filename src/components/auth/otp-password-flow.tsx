@@ -1,5 +1,6 @@
 "use client";
 
+import { runAction } from "@/lib/run-action";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -71,7 +72,7 @@ export function OtpPasswordFlow({
   const onVerify = useCallback(
     async (values: CodeValues) => {
       setBusy(true);
-      const result = await verifyEmailCode({ email, token: values.token });
+      const result = await runAction(() => verifyEmailCode({ email, token: values.token }));
       setBusy(false);
       if ("error" in result) {
         toast.error(result.error);
@@ -87,8 +88,8 @@ export function OtpPasswordFlow({
     setBusy(true);
     const result =
       mode === "signup"
-        ? await resendSignupCode({ email })
-        : await requestPasswordReset({ email });
+        ? await runAction(() => resendSignupCode({ email }))
+        : await runAction(() => requestPasswordReset({ email }));
     setBusy(false);
     if ("error" in result) {
       toast.error(result.error);
@@ -102,8 +103,8 @@ export function OtpPasswordFlow({
     setBusy(true);
     const result =
       mode === "signup"
-        ? await setPassword({ password: values.password })
-        : await resetPassword({ password: values.password });
+        ? await runAction(() => setPassword({ password: values.password }))
+        : await runAction(() => resetPassword({ password: values.password }));
     setBusy(false);
     if ("error" in result) {
       toast.error(result.error);
