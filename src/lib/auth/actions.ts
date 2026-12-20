@@ -15,6 +15,30 @@ import {
 
 export type ActionResult = { error: string } | { success: true };
 
+/**
+ * Short, secret-free hint for database connection errors so a failed deployment
+ * can be diagnosed from the screen. Passwords and connection strings are removed.
+ */
+function safeDetail(e: unknown): string {
+  if (!(e instanceof Error) || e.name !== "PrismaClientInitializationError") return "";
+  let text = e.message;
+  for (const key of ["DATABASE_URL", "DIRECT_URL"]) {
+    try {
+      const pw = decodeURIComponent(new URL(process.env[key] ?? "").password);
+      if (pw) text = text.split(pw).join("****");
+    } catch {}
+  }
+  const line = text
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith("Invalid `"))
+    .slice(0, 2)
+    .join(" ")
+    .replace(/postgres(ql)?:\/\/\S+/g, "postgresql://…")
+    .slice(0, 220);
+  return line ? ` - ${line}` : "";
+}
+
 /** Turns unexpected failures (network, DB, provider) into a readable error and logs them. */
 async function guard(
   name: string,
@@ -27,7 +51,7 @@ async function guard(
     console.error(`[auth:${name}]`, e);
     const kind = e instanceof Error ? e.name : "Unknown";
     return {
-      error: `Something went wrong on our side. Please try again in a moment. (Ref: ${name}/${kind})`,
+      error: `Something went wrong on our side. Please try again in a moment. (Ref: ${name}/${kind}${safeDetail(e)})`,
     };
   }
 }
