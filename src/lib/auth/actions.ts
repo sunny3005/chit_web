@@ -25,7 +25,10 @@ async function guard(
   } catch (e) {
     if (e instanceof Error && e.message.startsWith("NEXT_REDIRECT")) throw e;
     console.error(`[auth:${name}]`, e);
-    return { error: "Something went wrong on our side. Please try again in a moment." };
+    const kind = e instanceof Error ? e.name : "Unknown";
+    return {
+      error: `Something went wrong on our side. Please try again in a moment. (Ref: ${name}/${kind})`,
+    };
   }
 }
 
