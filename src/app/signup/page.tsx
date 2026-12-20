@@ -1,5 +1,6 @@
 "use client";
 
+import { runAction } from "@/lib/run-action";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -42,7 +43,7 @@ export default function SignupPage() {
 
   async function onSubmit(values: FormValues) {
     setSubmitting(true);
-    const result = await signup(values);
+    const result = await runAction(() => signup(values));
     setSubmitting(false);
 
     if ("error" in result) {

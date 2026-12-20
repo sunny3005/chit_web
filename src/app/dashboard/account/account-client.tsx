@@ -1,5 +1,6 @@
 "use client";
 
+import { runAction } from "@/lib/run-action";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -79,7 +80,7 @@ export function AccountClient({
 
   async function onSaveProfile(values: z.input<typeof profileSchema>) {
     setSavingProfile(true);
-    const result = await updateProfileDetails(values);
+    const result = await runAction(() => updateProfileDetails(values));
     setSavingProfile(false);
     if ("error" in result) return toast.error(result.error);
     toast.success("Profile updated.");
@@ -88,10 +89,10 @@ export function AccountClient({
 
   async function onChangePassword(values: z.infer<typeof passwordFormSchema>) {
     setSavingPassword(true);
-    const result = await changePassword({
+    const result = await runAction(() => changePassword({
       currentPassword: values.currentPassword,
       newPassword: values.newPassword,
-    });
+    }));
     setSavingPassword(false);
     if ("error" in result) return toast.error(result.error);
     toast.success("Password changed.");
@@ -100,7 +101,7 @@ export function AccountClient({
 
   async function onDelete() {
     setDeleting(true);
-    const result = await deleteAccount({ password: deletePassword });
+    const result = await runAction(() => deleteAccount({ password: deletePassword }));
     setDeleting(false);
     if ("error" in result) return toast.error(result.error);
     toast.success("Your account has been deleted.");
