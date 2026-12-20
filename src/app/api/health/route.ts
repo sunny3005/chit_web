@@ -18,14 +18,54 @@ export async function GET() {
   ];
   const env = Object.fromEntries(envNames.map((n) => [n, Boolean(process.env[n])]));
 
-  let database: { ok: boolean; problem?: string } = { ok: true };
+  // Non-secret description of the configured connection string (never the password).
+  const describeUrl = (raw: string | undefined) => {
+    if (!raw) return null;
+    const mistakes: string[] = [];
+    if (/[\[\]<>]/.test(raw)) mistakes.push("contains [ ] < > — replace the [YOUR-PASSWORD] placeholder completely");
+    if (/^\s|\s$|["']/.test(raw)) mistakes.push("has spaces or quotes around it");
+    try {
+      const u = new URL(raw);
+      if (u.hostname.includes("pooler.supabase.com") && !u.username.startsWith("postgres."))
+        mistakes.push('username must be "postgres.<project-ref>" for the pooler');
+      if (u.hostname.startsWith("db.") && u.hostname.endsWith(".supabase.co"))
+        mistakes.push("uses the direct db.*.supabase.co host (IPv6 only, fails on Vercel): use the pooler host");
+      return {
+        host: u.hostname,
+        port: u.port || "(default)",
+        username: u.username,
+        database: u.pathname.slice(1),
+        params: Object.fromEntries(u.searchParams.entries()),
+        mistakes,
+      };
+    } catch {
+      return { unparseable: true, mistakes: [...mistakes, "is not a valid URL — a special character in the password probably needs URL-encoding (# -> %23, @ -> %40)"] };
+    }
+  };
+
+  let database: { ok: boolean; problem?: string; detail?: string } = { ok: true };
   try {
     await prisma.profile.findFirst({ select: { id: true, businessName: true } });
     await prisma.monthlyAuction.findFirst({ select: { id: true } });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
+    const secret = (() => {
+      try {
+        return decodeURIComponent(new URL(process.env.DATABASE_URL ?? "").password);
+      } catch {
+        return "";
+      }
+    })();
+    const safe = (secret ? msg.split(secret).join("****") : msg)
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .slice(-2)
+      .join(" | ")
+      .slice(0, 300);
     database = {
       ok: false,
+      detail: safe,
       problem: /does not exist|P2021|P2022/.test(msg)
         ? "Tables/columns missing: run `npx prisma db push` against the Supabase database."
         : /Can't reach|P1001|P1000|P1017|authentication|timed out/i.test(msg)
@@ -65,5 +105,8 @@ export async function GET() {
   // Only SERVICE_ROLE_KEY is optional for sign-up (it is needed for "Delete account").
   const required = envNames.filter((n) => n !== "SUPABASE_SERVICE_ROLE_KEY");
   const ok = required.every((n) => env[n]) && database.ok && auth.ok;
-  return NextResponse.json({ ok, env, database, auth }, { status: ok ? 200 : 503 });
+  return NextResponse.json(
+    { ok, env, database, auth, databaseUrl: describeUrl(process.env.DATABASE_URL), directUrl: describeUrl(process.env.DIRECT_URL) },
+    { status: ok ? 200 : 503 }
+  );
 }
