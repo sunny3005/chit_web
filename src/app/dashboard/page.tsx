@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Wallet, TrendingUp, Users, IndianRupee, Plus, ArrowRight } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser, getCurrentProfile } from "@/lib/supabase/user";
 import { prisma } from "@/lib/prisma";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -12,20 +12,14 @@ import { FadeIn } from "@/components/shared/fade-in";
 import { formatCurrency } from "@/lib/format";
 
 export default async function DashboardPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
 
   if (!user) {
     redirect("/login");
   }
 
-  const [profile, chitCount, memberCount, activeChits, recentChits] = await Promise.all([
-    prisma.profile.findUnique({
-      where: { id: user.id },
-      select: { fullName: true, businessName: true },
-    }),
+  const [profile, chitCount, memberCount, activeChits, recentChits, totalValue] = await Promise.all([
+    getCurrentProfile(),
     prisma.chit.count({ where: { ownerId: user.id } }),
     prisma.member.count({ where: { ownerId: user.id } }),
     prisma.chit.count({ where: { ownerId: user.id, status: "ACTIVE" } }),
@@ -35,12 +29,11 @@ export default async function DashboardPage() {
       take: 5,
       include: { _count: { select: { chitMembers: true } } },
     }),
+    prisma.chit.aggregate({
+      where: { ownerId: user.id },
+      _sum: { totalAmount: true },
+    }),
   ]);
-
-  const totalValue = await prisma.chit.aggregate({
-    where: { ownerId: user.id },
-    _sum: { totalAmount: true },
-  });
 
   const today = new Intl.DateTimeFormat("en-IN", {
     weekday: "long",

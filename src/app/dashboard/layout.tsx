@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Wallet } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
-import { prisma } from "@/lib/prisma";
+import { getCurrentUser, getCurrentProfile } from "@/lib/supabase/user";
 import { DashboardNav, MobileNav } from "./dashboard-nav";
 import { UserMenu } from "./user-menu";
 
@@ -11,16 +10,13 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
 
   if (!user) {
     redirect("/login");
   }
 
-  const profile = await prisma.profile.findUnique({ where: { id: user.id } });
+  const profile = await getCurrentProfile();
 
   // Verified the email code but never finished choosing a password.
   if (!profile) {

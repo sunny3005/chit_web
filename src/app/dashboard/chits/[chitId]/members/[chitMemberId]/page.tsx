@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/supabase/user";
 import { prisma } from "@/lib/prisma";
 import { PassbookClient } from "./passbook-client";
 
@@ -9,10 +9,7 @@ export default async function MemberPassbookPage({
   params: Promise<{ chitId: string; chitMemberId: string }>;
 }) {
   const { chitId, chitMemberId } = await params;
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
 
   if (!user) {
     redirect("/login");
