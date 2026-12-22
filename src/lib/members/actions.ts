@@ -133,3 +133,77 @@ export async function deleteMember(id: string): Promise<ActionResult> {
   revalidatePath("/dashboard/members");
   return { success: true };
 }
+
+export type ImportResult =
+  | { error: string }
+  | { success: true; added: number; alreadyExisted: number; invalid: number };
+
+/**
+ * Bulk-add members picked from the phone's contacts (or a .vcf file).
+ * Phones are normalised; contacts whose phone already exists are skipped; a
+ * name that is already taken by a different person gets the last 4 digits of
+ * the phone appended so nobody is silently lost.
+ */
+export async function importMembers(
+  input: { name: string; phone: string }[]
+): Promise<ImportResult> {
+  try {
+    if (!Array.isArray(input) || input.length === 0) {
+      return { error: "No contacts were selected." };
+    }
+    if (input.length > 300) {
+      return { error: "Please import at most 300 contacts at a time." };
+    }
+    const ownerId = await requireUserId();
+
+    let invalid = 0;
+    const seenPhones = new Set<string>();
+    const candidates: { name: string; phone: string }[] = [];
+    for (const c of input) {
+      const phone = phoneSchema.safeParse(String(c.phone ?? ""));
+      if (!phone.success || seenPhones.has(phone.data)) {
+        if (!phone.success) invalid++;
+        continue;
+      }
+      seenPhones.add(phone.data);
+      const name = String(c.name ?? "").trim().replace(/\s+/g, " ").slice(0, 80);
+      candidates.push({ name: name.length >= 2 ? name : phone.data, phone: phone.data });
+    }
+
+    const existing = await prisma.member.findMany({
+      where: { ownerId },
+      select: { name: true, phone: true },
+    });
+    const usedPhones = new Set(existing.map((m) => m.phone));
+    const usedNames = new Set(existing.map((m) => m.name.toLowerCase()));
+
+    const toCreate: { ownerId: string; name: string; phone: string }[] = [];
+    let alreadyExisted = 0;
+    for (const c of candidates) {
+      if (usedPhones.has(c.phone)) {
+        alreadyExisted++;
+        continue;
+      }
+      let name = c.name;
+      if (usedNames.has(name.toLowerCase())) {
+        name = `${name} (${c.phone.slice(-4)})`;
+        if (usedNames.has(name.toLowerCase())) {
+          alreadyExisted++;
+          continue;
+        }
+      }
+      usedNames.add(name.toLowerCase());
+      usedPhones.add(c.phone);
+      toCreate.push({ ownerId, name, phone: c.phone });
+    }
+
+    if (toCreate.length > 0) {
+      await prisma.member.createMany({ data: toCreate, skipDuplicates: true });
+    }
+    revalidatePath("/dashboard/members");
+    return { success: true, added: toCreate.length, alreadyExisted, invalid };
+  } catch (e) {
+    console.error("[members:import]", e);
+    return { error: "Could not import contacts. Please try again." };
+  }
+}

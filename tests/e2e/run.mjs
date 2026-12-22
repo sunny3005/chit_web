@@ -114,6 +114,14 @@ await t("add members through the UI (and phone duplicates are caught)", async ()
   await page.keyboard.press("Escape");
 });
 
+await t("import members from a contacts (.vcf) file", async () => {
+  await page.goto(`${BASE}/dashboard/members`);
+  const vcf = "BEGIN:VCARD\nVERSION:3.0\nFN:Imported One\nTEL:+91 97000 00001\nEND:VCARD\nBEGIN:VCARD\nVERSION:3.0\nFN:Member 1\nTEL:9800000001\nEND:VCARD\n";
+  await page.locator('input[type="file"]').setInputFiles({ name: "contacts.vcf", mimeType: "text/vcard", buffer: Buffer.from(vcf) });
+  await toast(/Added 1 member · 1 already in your list/);
+  await page.getByText("Imported One").first().waitFor();
+});
+
 await t("create a chit through the UI", async () => {
   await page.goto(`${BASE}/dashboard/chits`);
   await page.getByRole("button", { name: "Create Chit" }).first().click();

@@ -193,6 +193,25 @@ describe("chit workflow with real database", () => {
     err(await members.createMember({ name: "Short", phone: "12" }), /phone/i);
   });
 
+  it("imports contacts in bulk: normalises, de-duplicates, never loses same-name people", async () => {
+    await register("imp@x.com", "9000000030");
+    ok(await members.createMember({ name: "Ravi", phone: "9876543210" }));
+    const r = await members.importMembers([
+      { name: "Ravi", phone: "+91 98765 43210" }, // same number as existing -> skipped
+      { name: "Ravi", phone: "9000011111" }, // same name, different person -> kept as "Ravi (1111)"
+      { name: "Lakshmi", phone: "09000022222" },
+      { name: "Lakshmi", phone: "9000022222" }, // duplicate inside the batch
+      { name: "", phone: "9000033333" }, // no name -> phone becomes the name
+      { name: "Bad", phone: "123" }, // invalid
+    ]);
+    expect(r).toEqual({ success: true, added: 3, alreadyExisted: 1, invalid: 1 });
+    const names = (await prisma.member.findMany({ orderBy: { name: "asc" } })).map((m) => m.name);
+    expect(names).toEqual(["9000033333", "Lakshmi", "Ravi", "Ravi (1111)"]);
+    // importing the same list again changes nothing
+    expect(await members.importMembers([{ name: "Lakshmi", phone: "9000022222" }])).toMatchObject({ added: 0, alreadyExisted: 1 });
+    err(await members.importMembers([]), /No contacts/);
+  });
+
   it("creates a chit with month labels crossing the year boundary", async () => {
     const { chit } = await setup();
     expect(chit.monthlyAuctions.map((m) => m.monthLabel).slice(0, 3)).toEqual(["November 2026", "December 2026", "January 2027"]);
