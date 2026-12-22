@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { calculateAuction, validateAuctionInput } from "@/lib/chits/calculation";
+import { parseVcf } from "@/lib/members/contacts";
 import { formatCurrency } from "@/lib/format";
 import { normalizePhone, passwordSchema, phoneSchema, safeRedirect, emailSchema } from "@/lib/auth/schemas";
 
@@ -74,5 +75,21 @@ describe("formatCurrency", () => {
     expect(formatCurrency(4820)).toBe("₹4,820");
     expect(formatCurrency("3266.66")).toBe("₹3,266.66");
     expect(formatCurrency("abc")).toBe("₹0");
+  });
+});
+
+describe("parseVcf", () => {
+  it("reads vCard 2.1/3.0 exports, folded lines and missing names", () => {
+    const vcf = [
+      "BEGIN:VCARD", "VERSION:3.0", "FN:Ravi Kumar", "TEL;TYPE=CELL:+91 98765 43210", "END:VCARD",
+      "BEGIN:VCARD", "VERSION:2.1", "N:Devi;Lakshmi;;;", "TEL;CELL:98000 00002", "END:VCARD",
+      "BEGIN:VCARD", "VERSION:3.0", "FN:No Phone", "END:VCARD",
+      "BEGIN:VCARD", "VERSION:3.0", "FN:Folded", " Name", "TEL:9811111111", "END:VCARD",
+    ].join("\r\n");
+    expect(parseVcf(vcf)).toEqual([
+      { name: "Ravi Kumar", phone: "+91 98765 43210" },
+      { name: "Lakshmi Devi", phone: "98000 00002" },
+      { name: "FoldedName", phone: "9811111111" },
+    ]);
   });
 });

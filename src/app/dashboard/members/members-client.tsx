@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import toast from "react-hot-toast";
+import { ImportContactsButtons } from "./import-contacts-button";
 import { Plus, Pencil, Trash2, Search, Users, ArrowUpDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -320,12 +321,15 @@ export function MembersClient({ members }: { members: MemberRow[] }) {
         title="Members"
         description={`${members.length} member${members.length === 1 ? "" : "s"} in your contacts`}
         actions={
-          <Button
-            className="bg-red-600 hover:bg-red-700"
-            onClick={() => setCreateOpen(true)}
-          >
-            <Plus className="size-4" /> Add Member
-          </Button>
+          <>
+            <ImportContactsButtons />
+            <Button
+              className="bg-red-600 hover:bg-red-700"
+              onClick={() => setCreateOpen(true)}
+            >
+              <Plus className="size-4" /> Add Member
+            </Button>
+          </>
         }
       />
 
@@ -341,7 +345,7 @@ export function MembersClient({ members }: { members: MemberRow[] }) {
             <EmptyState
               icon={Users}
               title="No members yet"
-              description="Add your first member to start assigning them to chits."
+              description="Add a member, or import them from your phone contacts, to start assigning them to chits."
               action={
                 <Button
                   className="bg-red-600 hover:bg-red-700"
