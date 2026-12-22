@@ -1,16 +1,12 @@
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { prisma } from "@/lib/prisma";
+import { getCurrentUser, getCurrentProfile } from "@/lib/supabase/user";
 import { WelcomeForm } from "./welcome-form";
 
 export default async function WelcomePage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const profile = await prisma.profile.findUnique({ where: { id: user.id } });
+  const profile = await getCurrentProfile();
   if (!profile) redirect(`/verify-otp?email=${encodeURIComponent(user.email ?? "")}`);
   if (profile.businessName) redirect("/dashboard");
 
